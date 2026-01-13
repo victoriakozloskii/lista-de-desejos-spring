@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Minha Lista de Desejos</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css">
+    
+    <style>
+        /* --- PALETA DE CORES (AZUL MODERNO) --- */
+        :root {
+            /* Tema Claro (Dia) */
+            --bg-color: #f1f5f9;       /* Azul acinzentado bem claro */
+            --text-color: #334155;     /* Azul escuro para texto */
+            --card-bg: #ffffff;
+            --input-bg: #ffffff;
+            --input-border: #cbd5e1;
+            --header-gradient: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%); /* Azul Vibrante */
+        }
+
+        [data-theme="dark"] {
+            /* Tema Escuro (Noite) */
+            --bg-color: #0f172a;       /* Azul Profundo (quase preto, mas com tom azul) */
+            --text-color: #e2e8f0;     /* Branco gelo */
+            --card-bg: #1e293b;        /* Azul Petróleo Escuro */
+            --input-bg: #334155;       /* Cinza azulado */
+            --input-border: #475569;
+            --header-gradient: linear-gradient(135deg, #1e40af 0%, #172554 100%); /* Azul Noturno */
+        }
+
+        body { background-color: var(--bg-color); color: var(--text-color); font-family: 'Segoe UI', sans-serif; transition: 0.3s; }
+        
+        .card { 
+            background-color: var(--card-bg); 
+            border: none; 
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); 
+            border-radius: 12px;
+        }
+
+        /* Inputs Bonitos */
+        .form-control, .form-select {
+            background-color: var(--input-bg);
+            border-color: var(--input-border);
+            color: var(--text-color);
+        }
+        .form-control:focus {
+            background-color: var(--input-bg);
+            color: var(--text-color);
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.5); /* Brilho azul */
+        }
+
+        /* Tabela */
+        .table { --bs-table-bg: transparent; --bs-table-color: var(--text-color); }
+        .table-hover tbody tr:hover { background-color: rgba(59, 130, 246, 0.1); }
+        
+        /* Cabeçalho */
+        .header-box {
+            background: var(--header-gradient);
+            color: white;
+            padding: 2rem;
+            border-radius: 0 0 20px 20px;
+            margin-bottom: 2rem;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+
+        /* Riscado */
+        .item-comprado { text-decoration: line-through; opacity: 0.5; }
+
+        /* Tela de PIN */
+        #lock-screen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background-color: var(--bg-color); z-index: 9999;
+            display: flex; justify-content: center; align-items: center; flex-direction: column;
+        }
+    </style>
+</head>
+<body>
+
+<div id="lock-screen">
+    <h2 class="mb-4"><i class="bi bi-shield-lock"></i> Acesso Restrito</h2>
+    <div class="col-md-3">
+        <input type="password" id="pinInput" class="form-control text-center mb-3 p-3 fs-4" placeholder="PIN">
+        <button onclick="checkPin()" class="btn btn-primary w-100 p-2 fw-bold">Entrar</button>
+        <p id="error-msg" class="text-danger mt-2 text-center" style="display:none;">PIN Incorreto!</p>
+    </div>
+</div>
+
+<div id="main-content" style="display:none;"> <div class="header-box text-center">
+        <div class="container d-flex justify-content-between align-items-center">
+            <div class="text-start">
+                <h1 class="fw-bold"><i class="bi bi-cart-check"></i> Minha Lista</h1>
+                <p class="mb-0 opacity-75">Planeje, Economize, Realize.</p>
+            </div>
+            <div class="text-end">
+                <button class="btn btn-light btn-sm mb-2" onclick="toggleTheme()">
+                    <i class="bi bi-moon-stars"></i> Mudar Tema
+                </button>
+                <div class="bg-white text-primary px-4 py-2 rounded-pill fw-bold shadow-sm">
+                    Total a Comprar: <span th:text="${'R$ ' + #numbers.formatDecimal(total, 1, 'POINT', 2, 'COMMA')}">R$ 0,00</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="container pb-5">
+        <div class="row g-4">
+            
+            <div class="col-md-4">
+                <div class="card p-4 sticky-top" style="top: 20px;">
+                    <h5 class="mb-3 border-bottom pb-2 fw-bold" id="form-title">Adicionar Novo Item</h5>
+                    
+                    <form action="/lista-desejos/salvar" method="post">
+                        <input type="hidden" id="id" name="id">
+
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold text-uppercase opacity-75">Nome</label>
+                            <input type="text" id="nome" name="nome" class="form-control" placeholder="Ex: iPhone 15" required>
+                        </div>
+                        
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold text-uppercase opacity-75">Preço</label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-transparent border-end-0" style="color: var(--text-color)">R$</span>
+                                <input type="number" id="preco" name="preco" step="0.01" class="form-control border-start-0" placeholder="0,00" required>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold text-uppercase opacity-75">Link</label>
+                            <input type="text" id="link" name="link" class="form-control" placeholder="Cole o link aqui...">
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold text-uppercase opacity-75">Prioridade</label>
+                            <select id="prioridade" name="prioridade" class="form-select">
+                                <option value="Alta">🔥 Alta</option>
+                                <option value="Média" selected>⭐ Média</option>
+                                <option value="Baixa">☕ Baixa</option>
+                            </select>
+                        </div>
+
+                        <div class="d-grid gap-2">
+                            <button type="submit" class="btn btn-primary fw-bold p-2" id="btn-salvar">Salvar Item</button>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="limparFormulario()" id="btn-cancelar" style="display:none;">Cancelar Edição</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <div class="col-md-8">
+                <div class="card p-4">
+                    <table class="table align-middle">
+                        <thead>
+                            <tr style="border-bottom: 2px solid var(--input-border);">
+                                <th style="width: 10%">Status</th>
+                                <th style="width: 35%">Item</th>
+                                <th style="width: 20%">Valor</th>
+                                <th style="width: 15%">Prioridade</th>
+                                <th style="width: 20%" class="text-end">Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="produto : ${produtos}" th:classappend="${produto.comprado} ? 'item-comprado' : ''">
+                                <td>
+                                    <a th:href="@{/lista-desejos/comprar/{id}(id=${produto.id})}" class="text-decoration-none">
+                                        <i th:if="${produto.comprado}" class="bi bi-check-circle-fill text-success fs-4" title="Marcar como não comprado"></i>
+                                        <i th:unless="${produto.comprado}" class="bi bi-circle text-secondary fs-4" title="Marcar como comprado"></i>
+                                    </a>
+                                </td>
+                                <td>
+                                    <span th:text="${produto.nome}" class="fw-bold d-block">Nome</span>
+                                    <a th:if="${produto.link != null and produto.link != ''}" th:href="${produto.link}" target="_blank" class="small text-primary text-decoration-none">
+                                        <i class="bi bi-box-arrow-up-right"></i> Ver na loja
+                                    </a>
+                                </td>
+                                <td th:text="${'R$ ' + #numbers.formatDecimal(produto.preco, 1, 'POINT', 2, 'COMMA')}" class="fw-bold">R$ 0,00</td>
+                                
+                                <td>
+                                    <span th:text="${produto.prioridade}" 
+                                          th:class="${'badge ' + (produto.prioridade == 'Alta' ? 'bg-danger' : (produto.prioridade == 'Média' ? 'bg-warning text-dark' : 'bg-info text-dark'))}">
+                                        Normal
+                                    </span>
+                                </td>
+                                <td class="text-end">
+                                    <button class="btn btn-sm btn-outline-primary me-1" 
+                                            th:onclick="preencherEdicao([[${produto.id}]], [[${produto.nome}]], [[${produto.preco}]], [[${produto.link}]], [[${produto.prioridade}]])">
+                                        <i class="bi bi-pencil-fill"></i>
+                                    </button>
+                                    
+                                    <a th:href="@{/lista-desejos/remover/{id}(id=${produto.id})}" class="btn btn-sm btn-outline-danger">
+                                        <i class="bi bi-trash-fill"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                            
+                            <tr th:if="${#lists.isEmpty(produtos)}">
+                                <td colspan="5" class="text-center py-5 opacity-50">
+                                    <i class="bi bi-basket display-1"></i>
+                                    <p class="mt-3">Sua lista está vazia!</p>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- LÓGICA DO PIN ---
+    function checkPin() {
+        const pin = document.getElementById('pinInput').value;
+        if (pin === "1234") {
+            sessionStorage.setItem('pin_ok', 'true'); // Salva na memória do navegador
+            liberarTela();
+        } else {
+            document.getElementById('error-msg').style.display = 'block';
+        }
+    }
+
+    function liberarTela() {
+        document.getElementById('lock-screen').style.display = 'none';
+        document.getElementById('main-content').style.display = 'block';
+    }
+
+    // Verifica se já digitou o PIN antes ao carregar
+    window.onload = function() {
+        if (sessionStorage.getItem('pin_ok') === 'true') {
+            liberarTela();
+        }
+    };
+
+    // --- LÓGICA DE EDIÇÃO ---
+    function preencherEdicao(id, nome, preco, link, prioridade) {
+        document.getElementById('id').value = id;
+        document.getElementById('nome').value = nome;
+        document.getElementById('preco').value = preco;
+        document.getElementById('link').value = link;
+        document.getElementById('prioridade').value = prioridade;
+
+        // Muda visualmente o formulário
+        document.getElementById('form-title').innerText = "Editando: " + nome;
+        document.getElementById('btn-salvar').innerText = "Atualizar";
+        document.getElementById('btn-salvar').classList.remove('btn-primary');
+        document.getElementById('btn-salvar').classList.add('btn-success');
+        document.getElementById('btn-cancelar').style.display = 'block';
+        
+        // Rola a tela até o formulário (útil no celular)
+        document.querySelector('.col-md-4').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function limparFormulario() {
+        document.getElementById('id').value = '';
+        document.getElementById('nome').value = '';
+        document.getElementById('preco').value = '';
+        document.getElementById('link').value = '';
+        document.getElementById('form-title').innerText = "Adicionar Novo Item";
+        document.getElementById('btn-salvar').innerText = "Salvar Item";
+        document.getElementById('btn-salvar').classList.add('btn-primary');
+        document.getElementById('btn-salvar').classList.remove('btn-success');
+        document.getElementById('btn-cancelar').style.display = 'none';
+    }
+
+    // --- TEMA (Dark/Light) ---
+    function toggleTheme() {
+        const body = document.body;
+        if (body.getAttribute('data-theme') === 'dark') {
+            body.removeAttribute('data-theme');
+        } else {
+            body.setAttribute('data-theme', 'dark');
+        }
+    }
+</script>
+
+</body>
+</html>
